@@ -80,7 +80,9 @@ def _patch_setup(monkeypatch, events):
     )
     monkeypatch.setattr(glance.keystone, "authtoken_service", lambda *_a: {})
     monkeypatch.setattr(glance.module_utils, "dict_to_cfg_set_args", lambda *_a: ())
-    monkeypatch.setattr(glance.module_utils, "cfg_set", lambda *_a, **_k: None)
+    monkeypatch.setattr(
+        glance.module_utils, "cfg_set", lambda config, *args: events.extend(args)
+    )
     monkeypatch.setattr(glance, "_ensure_staging_dir", lambda: events.append("staging"))
     monkeypatch.setattr(
         glance,
@@ -104,14 +106,26 @@ def _patch_setup(monkeypatch, events):
 
 
 @pytest.mark.parametrize("unit_exists", [True, False])
-def test_setup_restarts_or_reloads_glance_api(monkeypatch, unit_exists):
+@pytest.mark.parametrize(
+    ("use_ceph", "backends"), [(False, "fs:file"), (True, "ceph:rbd")]
+)
+def test_setup_restarts_or_reloads_glance_api(
+    monkeypatch, unit_exists, use_ceph, backends
+):
     events = []
     _patch_setup(monkeypatch, events)
     monkeypatch.setattr(glance.core_utils, "has_service", lambda _svc: unit_exists)
+    monkeypatch.setattr(glance.topology, "images_on_ceph", lambda: use_ceph)
 
     glance.setup()
 
     assert "staging" in events
+    assert ("DEFAULT", "enabled_backends", backends) in events
+    assert (
+        "os_glance_staging_store",
+        "filesystem_store_datadir",
+        "/var/lib/glance/staging",
+    ) in events
     assert "format" in events
     assert ("sudo", "glance-manage", ["db_sync"], "glance") in events
     if unit_exists:
