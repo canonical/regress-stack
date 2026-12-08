@@ -8,11 +8,14 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 import os
 from pathlib import Path
+import re
 import subprocess
 
 
 class CommandError(subprocess.CalledProcessError):
-    """A subprocess failure retaining only the executable and exit status."""
+    """A subprocess failure with no raw input or output."""
+
+    stderr_matched: bool = False
 
 
 def run(
@@ -23,11 +26,12 @@ def run(
     env: Mapping[str, str] | None = None,
     cwd: str | os.PathLike[str] | None = None,
     timeout: float | None = 120,
+    stderr_pattern: re.Pattern[str] | None = None,
 ) -> str:
     """Run locally without logging arguments, stdin, or command output.
 
-    SQL, service configuration, and errors may contain credentials. Exceptions
-    deliberately exclude subprocess details, including their chained cause.
+    SQL, service configuration, and errors may contain credentials. A caller
+    can classify stderr with a pattern. Only the match result is retained.
     """
     try:
         result = subprocess.run(
@@ -42,7 +46,9 @@ def run(
             cwd=cwd,
         )
     except subprocess.CalledProcessError as error:
-        raise CommandError(error.returncode, [Path(command).name]) from None
+        failure = CommandError(error.returncode, [Path(command).name])
+        if stderr_pattern is not None:
+            failure.stderr_matched = bool(stderr_pattern.search(error.stderr or ""))
     except FileNotFoundError:
         raise FileNotFoundError(
             f"Local executable {Path(command).name} was not found"
@@ -51,4 +57,7 @@ def run(
         raise RuntimeError(
             f"Local {Path(command).name} command failed; sensitive output suppressed"
         ) from None
-    return result.stdout
+    else:
+        return result.stdout
+    # Raise outside the handler so the raw subprocess error is not chained.
+    raise failure
