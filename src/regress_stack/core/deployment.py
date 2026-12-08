@@ -159,7 +159,7 @@ class Deployment:
 
     @property
     def highly_available(self) -> bool:
-        return len(self.controllers) == 3
+        return len(self.controllers) >= 3
 
     @property
     def quorum(self) -> int:
