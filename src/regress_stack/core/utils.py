@@ -70,10 +70,14 @@ def run(
     args: typing.Sequence[str] = (),
     env: typing.Optional[typing.Dict[str, str]] = None,
     cwd: typing.Optional[str] = None,
+    *,
+    stderr_pattern: re.Pattern[str] | None = None,
 ) -> str:
     if deployment.current() is not None:
         # Legacy commands (migrations, image downloads) have never been bounded.
-        return quiet.run(cmd, args, env=env, cwd=cwd, timeout=None)
+        return quiet.run(
+            cmd, args, env=env, cwd=cwd, timeout=None, stderr_pattern=stderr_pattern
+        )
     cmd_args = [cmd]
     cmd_args.extend(args)
     try:

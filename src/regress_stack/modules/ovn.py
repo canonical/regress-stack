@@ -9,9 +9,12 @@ import subprocess
 
 import pyroute2
 
+from regress_stack.core import quiet
 from regress_stack.core import utils as core_utils
 
 LOG = logging.getLogger(__name__)
+
+_MISSING_IPTABLES_RULE = re.compile(r"No.*match by that name")
 
 LOGS = ["/var/log/ovn/"]
 PACKAGES = [
@@ -153,10 +156,17 @@ def _add_iptable_postrouting_rule(cidr: str, comment: str) -> None:
     ]
     found = False
     try:
-        core_utils.run(executable, ["--check", *rule_def])
+        core_utils.run(
+            executable, ["--check", *rule_def], stderr_pattern=_MISSING_IPTABLES_RULE
+        )
     except subprocess.CalledProcessError as e:
         # --check has an RC of 1 if the rule does not exist
-        if e.returncode == 1 and re.search(r"No.*match by that name", e.stderr):
+        missing_rule = (
+            e.stderr_matched
+            if isinstance(e, quiet.CommandError)
+            else bool(_MISSING_IPTABLES_RULE.search(e.stderr or ""))
+        )
+        if e.returncode == 1 and missing_rule:
             LOG.debug(f"Postrouting iptable rule for {cidr} missing")
             found = False
         else:

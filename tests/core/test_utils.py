@@ -137,5 +137,10 @@ def test_multinode_run_preserves_unbounded_execution(monkeypatch):
 
     assert regress_stack.core.utils.run("nova-manage", ["db", "sync"]) == "output"
     runner.assert_called_once_with(
-        "nova-manage", ["db", "sync"], env=None, cwd=None, timeout=None
+        "nova-manage",
+        ["db", "sync"],
+        env=None,
+        cwd=None,
+        timeout=None,
+        stderr_pattern=None,
     )
