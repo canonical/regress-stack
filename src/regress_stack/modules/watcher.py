@@ -8,6 +8,7 @@ from regress_stack import topology
 from regress_stack.core import utils as core_utils
 from regress_stack.modules import keystone, mysql, nova, rabbitmq
 from regress_stack.modules import utils as module_utils
+from regress_stack.roles import Role
 
 LOG = logging.getLogger(__name__)
 
@@ -118,3 +119,8 @@ def configure_tempest(tempest_conf: pathlib.Path):
         ("optimize", "min_microversion", "1.0"),
         ("optimize", "max_microversion", "latest"),
     )
+
+
+EXPLICIT_ROLES: dict[str, Role] = {
+    "controller": Role(("nova", "mysql", "rabbitmq")),
+}
