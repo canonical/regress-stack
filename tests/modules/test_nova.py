@@ -3,6 +3,8 @@
 
 import subprocess
 
+import pytest
+
 from regress_stack.modules import nova
 
 
@@ -136,16 +138,11 @@ def test_ensure_metadata_site_rewrites_stale_managed_site(tmp_path, monkeypatch)
     assert run_calls == []
 
 
-def test_determine_packages_adds_spice_module_when_available(monkeypatch):
+@pytest.mark.parametrize("spice_packages", [[], ["qemu-system-modules-spice"]])
+def test_nova_selects_split_spice_module_when_available(monkeypatch, spice_packages):
     monkeypatch.setattr(
-        nova.core_apt, "get_cache", lambda: {nova.SPICE_MODULE_PACKAGE: object()}
+        nova.core_apt, "get_cache", lambda: dict.fromkeys(spice_packages)
     )
-    assert nova.determine_packages() == [
-        *nova.BASE_PACKAGES,
-        nova.SPICE_MODULE_PACKAGE,
-    ]
 
-
-def test_determine_packages_without_spice_module(monkeypatch):
-    monkeypatch.setattr(nova.core_apt, "get_cache", lambda: {})
-    assert nova.determine_packages() == nova.BASE_PACKAGES
+    assert nova.determine_packages() == [*nova.BASE_PACKAGES, *spice_packages]
+    assert nova.compute_packages() == ["nova-compute", *spice_packages]
